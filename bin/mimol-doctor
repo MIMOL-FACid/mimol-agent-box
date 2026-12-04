@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Environment self-check for a MIMol agent box. Used by provisioning tests
+# and by hand: `maritime exec <box> --body-json '{"command":"/opt/mimol/bin/mimol-doctor"}'`.
+# Prints one line per runtime; exits non-zero if a required runtime is missing.
+set -u
+
+fail=0
+
+echo "mimol-env: ${MIMOL_ENV_VERSION:-unknown}"
+echo "node:      $(node --version 2>/dev/null || echo MISSING)"
+echo "python:    $(python3 --version 2>&1 || echo MISSING)"
+echo "git:       $(git --version 2>/dev/null || echo MISSING)"
+
+echo "-- agent runtimes --"
+for c in opencode claude codex gemini tsx; do
+  if command -v "$c" >/dev/null 2>&1; then
+    echo "$c: ok ($(command -v "$c"))"
+  else
+    echo "$c: MISSING"
+    fail=1
+  fi
+done
+
+echo "-- tools --"
+for c in rg jq ffmpeg playwright; do
+  if command -v "$c" >/dev/null 2>&1; then
+    echo "$c: ok"
+  else
+    echo "$c: MISSING"
+    fail=1
+  fi
+done
+
+echo "-- persistence --"
+for d in /data /data/work /data/tmp; do
+  if [ -d "$d" ]; then
+    echo "$d: ok"
+  else
+    echo "$d: MISSING"
+    fail=1
+  fi
+done
+
+if [ -f /data/.mimol/playwright-ready ]; then
+  echo "playwright browsers: ready"
+else
+  echo "playwright browsers: still downloading (first boot)"
+fi
+
+exit $fail

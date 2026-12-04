@@ -1,0 +1,5 @@
+# Keep the build context tiny: only server.js and bin/ are COPY'd.
+**/*
+!server.js
+!bin/
+!bin/**
