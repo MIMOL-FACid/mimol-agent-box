@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# First-boot setup for a MIMol agent box. Runs once per disk (server.js
+# spawns it detached and mimol-firstboot marks completion under /data/.mimol).
+#
+# Everything heavy lands on /data: the root disk is ~2 GB while /data is
+# the sized, persistent volume that survives sleep/wake and redeploys.
+set -u
+
+MARKER=/data/.mimol/playwright-ready
+LOG=/data/tmp/firstboot.log
+mkdir -p /data/.mimol /data/tmp /data/work "${PLAYWRIGHT_BROWSERS_PATH:-/data/ms-playwright}"
+
+if [ -f "$MARKER" ]; then
+  exit 0
+fi
+
+echo "== mimol firstboot $(date -u +%FT%TZ) ==" >>"$LOG"
+
+# Browser binaries onto /data (PLAYWRIGHT_BROWSERS_PATH is set in the image).
+if command -v playwright >/dev/null 2>&1; then
+  playwright install chromium >>"$LOG" 2>&1 || echo "chromium download failed" >>"$LOG"
+  # System libraries chromium links against live on the root disk; the
+  # browser bytes themselves stay on /data. Best-effort: apt may be
+  # unavailable on a read-only base — the box still runs non-browser work.
+  playwright install-deps chromium >>"$LOG" 2>&1 || echo "install-deps skipped" >>"$LOG"
+else
+  echo "playwright CLI missing" >>"$LOG"
+fi
+
+touch "$MARKER"
+echo "== firstboot done $(date -u +%FT%TZ) ==" >>"$LOG"
